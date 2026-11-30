@@ -391,6 +391,33 @@ class TeleopUiTests(unittest.TestCase):
             app.teleop_on = False
             root.destroy()
 
+    def test_linux_key_repeat_does_not_stop_the_robot_but_a_real_release_does(self):
+        """X11 sends release+press pairs while a key is held. Pretend to be Linux and check both cases."""
+        from unittest import mock
+        root, app = make_app(self)
+        try:
+            sent = []
+            app.link.snapshot = lambda: good_snap()
+            self._start(app, sent)
+            with mock.patch("jetbot_gui.app.sys.platform", "linux"):
+                app._key_down(Ev(keysym="i"))
+                app._key_up(Ev(keysym="i"))                        # auto-repeat: release ...
+                app._key_down(Ev(keysym="i"))                      # ... then press at once
+                end = time.time() + 0.2
+                while time.time() < end:
+                    root.update()
+                app.tick()
+                self.assertEqual(sent[-1], (0.15, 0.0))            # still driving
+                app._key_up(Ev(keysym="i"))                        # a real release
+                end = time.time() + 0.2
+                while time.time() < end:
+                    root.update()
+            app.tick()
+            self.assertEqual(sent[-1], (0.0, 0.0))                 # stopped
+        finally:
+            app.teleop_on = False
+            root.destroy()
+
 
 class RelocUiTests(unittest.TestCase):
     """The 'Check pose from scan' / 'Apply to AMCL' flow on a real scan where AMCL was 0.35 m wrong."""

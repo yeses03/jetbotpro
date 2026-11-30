@@ -84,6 +84,7 @@ class App:
         T.apply_theme(root)
         self._build()
         root.protocol("WM_DELETE_WINDOW", self.on_close)
+        self._release_jobs = {}
         root.bind_all("<KeyPress>", self._key_down, add="+")
         root.bind_all("<KeyRelease>", self._key_up, add="+")
         root.bind("<FocusOut>", self._focus_out, add="+")
@@ -720,6 +721,9 @@ class App:
         return isinstance(w, (tk.Entry, ttk.Entry, ttk.Combobox))
 
     def _key_down(self, e):
+        job = self._release_jobs.pop(e.keysym, None)             # Linux auto-repeat: the key is still held
+        if job is not None:
+            self.root.after_cancel(job)
         if self._typing():
             return None
         if e.keysym == "Escape" and self.teleop_on:
@@ -737,8 +741,19 @@ class App:
         return None
 
     def _key_up(self, e):
-        if self.teleop_on:
+        if not self.teleop_on:
+            return
+        if sys.platform.startswith("linux"):
+            # X11 auto-repeat sends a release and a press for every repeat of a held key. Wait a moment: if the same key is pressed
+            # again it is still held, so do not stop. A real release still stops, 40 ms later.
+            self._release_jobs[e.keysym] = self.root.after(40, lambda k=e.keysym: self._release_now(k))
+        else:
             self.tele.key_up(e.keysym)
+
+    def _release_now(self, keysym):
+        self._release_jobs.pop(keysym, None)
+        if self.teleop_on:
+            self.tele.key_up(keysym)
 
     def _focus_out(self, e):
         if e.widget is self.root and self.teleop_on:
@@ -1083,6 +1098,12 @@ def main(argv=None):
         p.add_argument("--" + name.replace("_", "-"), dest=name)
     args = p.parse_args(argv)
     cfg = cfgmod.load(vars(args))
+    if sys.platform == "win32":                                  # draw sharply on high-resolution Windows screens
+        try:
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except Exception:
+            pass
     root = tk.Tk()
     App(root, cfg)
     root.mainloop()
