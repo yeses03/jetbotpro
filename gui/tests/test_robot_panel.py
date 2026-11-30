@@ -145,6 +145,32 @@ class RobotTabTests(unittest.TestCase):
         finally:
             root.destroy()
 
+    def test_clicking_the_selected_map_again_or_empty_space_deselects_it(self):
+        root, app, calls = prep(self)
+        try:
+            self.feed(app, snap_of("idle"))
+            tree = app.robot.tree
+            self.assertTrue(tree.selection())                            # a default map is selected
+            first = tree.get_children()[0]
+            other = tree.get_children()[1]
+            ev = mock.Mock(y=5)
+            tree.selection_set(first)
+            with mock.patch.object(tree, "identify_row", return_value=first):          # click on the selected row
+                self.assertEqual(app.robot._tree_click(ev), "break")
+            root.update()
+            self.assertEqual(tree.selection(), ())
+            self.assertIsNone(app.robot._sel_name)
+            tree.selection_set(first)
+            with mock.patch.object(tree, "identify_row", return_value=other):          # click on a different row: normal selection
+                self.assertIsNone(app.robot._tree_click(ev))
+            self.assertEqual(tree.selection(), (first,))                 # untouched here; the default handler selects `other`
+            with mock.patch.object(tree, "identify_row", return_value=""):             # click on empty space
+                self.assertEqual(app.robot._tree_click(ev), "break")
+            root.update()
+            self.assertEqual(tree.selection(), ())
+        finally:
+            root.destroy()
+
     def test_save_validates_the_name_and_never_offers_an_existing_one(self):
         root, app, calls = prep(self)
         try:

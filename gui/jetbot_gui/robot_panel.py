@@ -101,6 +101,8 @@ class RobotPanel:
         self.tree.column("saved", width=78, anchor="e", stretch=False)
         self.tree.pack(fill="x")
         self.tree.bind("<<TreeviewSelect>>", self._on_select)
+        self.tree.bind("<Button-1>", self._tree_click)                  # click the selected map again (or empty space) to deselect
+        tk.Label(c.body, text="Click the selected map again to deselect it.", bg=T.CARD, fg=T.MUTED, font=T.F_TINY, anchor="w").pack(fill="x", pady=(2, 0))
         self.preview_cv = tk.Canvas(c.body, width=PREVIEW_W, height=PREVIEW_H, bg=T.CANVAS, highlightthickness=0)
         self.preview_cv.pack(pady=(8, 4))
         row = tk.Frame(c.body, bg=T.CARD)
@@ -212,6 +214,14 @@ class RobotPanel:
         img = preview_image(data) if data else None
         if self._preview_for == want:
             self._preview_img = img if img is not None else None
+
+    def _tree_click(self, e):
+        """The list is single-select, which cannot be undone by clicking. Clicking the selected row again, or the empty space, deselects."""
+        row = self.tree.identify_row(e.y)
+        if not row or row in self.tree.selection():
+            self.tree.selection_remove(self.tree.selection())
+            return "break"                                              # skip the default handling, which would select the row again
+        return None
 
     def _on_select(self, _e=None) -> None:
         sel = self.tree.selection()
