@@ -418,6 +418,41 @@ class TeleopUiTests(unittest.TestCase):
             app.teleop_on = False
             root.destroy()
 
+    def test_the_side_panel_scrolls_with_the_wheel_even_over_a_card_widget(self):
+        """Regression: the wheel used to stop working as soon as the pointer was over a card, so Save map was unreachable."""
+        from unittest import mock
+        import tkinter as tk
+        from jetbot_gui import theme as T
+        try:
+            root = tk.Tk()
+        except Exception as exc:
+            self.skipTest(f"no usable Tk/display: {exc}")
+        try:
+            root.geometry("300x200")
+            sf = T.ScrollFrame(root)
+            sf.pack(fill="both", expand=True)
+            card = T.Card(sf.body, "A")
+            card.pack(fill="x")
+            lbl = tk.Label(card.body, text="x")
+            lbl.pack()
+            for i in range(30):
+                tk.Label(sf.body, text="row %d" % i, height=2).pack(fill="x")
+            root.update()
+            self.assertTrue(sf._bar_shown)                                # content is taller than the window
+            self.assertEqual(sf.canvas.yview()[0], 0.0)
+            ev = mock.Mock(num=5, delta=-1, x_root=10, y_root=10)         # one wheel step down (Linux style: same meaning on every system)
+            with mock.patch.object(sf, "winfo_containing", return_value=lbl):          # the pointer is over a label inside a card
+                sf._wheel(ev)
+                sf._wheel(ev)
+            root.update()
+            self.assertGreater(sf.canvas.yview()[0], 0.0)                 # it scrolled
+            before = sf.canvas.yview()[0]
+            with mock.patch.object(sf, "winfo_containing", return_value=root):         # pointer elsewhere: this panel must ignore it
+                sf._wheel(ev)
+            self.assertEqual(sf.canvas.yview()[0], before)
+        finally:
+            root.destroy()
+
 
 class RelocUiTests(unittest.TestCase):
     """The 'Check pose from scan' / 'Apply to AMCL' flow on a real scan where AMCL was 0.35 m wrong."""

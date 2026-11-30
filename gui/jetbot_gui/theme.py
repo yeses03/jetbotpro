@@ -198,7 +198,7 @@ class ScrollFrame(tk.Frame):
 
     def __init__(self, master, bg: str = PANEL):
         super().__init__(master, bg=bg)
-        self.canvas = tk.Canvas(self, bg=bg, highlightthickness=0, bd=0)
+        self.canvas = tk.Canvas(self, bg=bg, highlightthickness=0, bd=0, yscrollincrement=24)      # one wheel step = 24 px
         self.bar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=self.bar.set)
         self.canvas.pack(side="left", fill="both", expand=True)
@@ -207,9 +207,10 @@ class ScrollFrame(tk.Frame):
         self._bar_shown = False
         self.body.bind("<Configure>", self._on_body)
         self.canvas.bind("<Configure>", self._on_canvas)
-        for w in (self.canvas, self.body):
-            w.bind("<Enter>", self._enter)
-            w.bind("<Leave>", self._leave)
+        # One window-wide wheel handler per panel; each acts only when the pointer is over ITS panel (over any widget inside it, not just
+        # the empty gaps). Binding on Enter/Leave of the panel does not work: moving onto a child widget sends a Leave.
+        for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):        # Windows/macOS, and Linux (X11) buttons 4 and 5
+            self.bind_all(seq, self._wheel, add="+")
 
     def _on_body(self, _e=None):
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
@@ -229,16 +230,29 @@ class ScrollFrame(tk.Frame):
             self._bar_shown = False
             self.canvas.yview_moveto(0)
 
-    def _enter(self, _e):
-        self.canvas.bind_all("<MouseWheel>", self._wheel)       # Windows and macOS
-        self.canvas.bind_all("<Button-4>", self._wheel)         # Linux (X11) sends buttons 4 and 5 instead
-        self.canvas.bind_all("<Button-5>", self._wheel)
-
-    def _leave(self, _e):
-        for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-            self.canvas.unbind_all(seq)
+    def _pointer_inside(self, e) -> bool:
+        try:
+            w = self.winfo_containing(e.x_root, e.y_root)
+        except (tk.TclError, KeyError):
+            return False
+        while w is not None:
+            if w is self:
+                return True
+            w = w.master
+        return False
 
     def _wheel(self, e):
-        if self._bar_shown:
-            up = e.num == 4 if e.num in (4, 5) else e.delta > 0
-            self.canvas.yview_scroll(-1 if up else 1, "units")
+        try:
+            if not self._bar_shown or not self._pointer_inside(e):
+                return None
+            if e.num in (4, 5):                                          # Linux
+                units = -1 if e.num == 4 else 1
+            elif sys.platform == "darwin":                               # macOS reports small steps, scaled by how fast you scroll
+                units = -e.delta
+            else:                                                        # Windows reports multiples of 120
+                units = -int(e.delta / 120) or (-1 if e.delta > 0 else 1)
+            if units:
+                self.canvas.yview_scroll(units, "units")
+        except tk.TclError:                                              # the window was closed
+            pass
+        return None
