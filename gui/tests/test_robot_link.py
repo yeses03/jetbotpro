@@ -97,6 +97,30 @@ class CommandTests(unittest.TestCase):
         self.assertNotIn("-R", cmd)                                         # never a reverse tunnel
         self.assertNotIn("-D", cmd)
 
+    def test_the_local_rosbridge_port_matches_the_robots_unless_it_is_taken(self):
+        """rosbridge rejects a websocket whose Host header port is not its own listening port, so the app must forward 9090 to 9090."""
+        import socket
+        with tempfile.TemporaryDirectory() as d:
+            probe = socket.socket()
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]                     # a port that is free once released
+            probe.close()
+            t = Tunnel("192.168.1.5", "nvidia", ros_port=port, ssh=fake_ssh(d, "ok"))
+            try:
+                t.open()
+                self.assertEqual(t.local_ros, port)           # same number on both ends
+            finally:
+                t.close()
+            blocker = socket.socket()
+            blocker.bind(("127.0.0.1", port))
+            blocker.listen(1)
+            try:
+                with self.assertRaises(TunnelError) as cm:
+                    Tunnel("192.168.1.5", "nvidia", ros_port=port, ssh=fake_ssh(d, "ok")).open()
+                self.assertIn("already in use", str(cm.exception))
+            finally:
+                blocker.close()
+
 
 class TunnelTests(unittest.TestCase):
     def setUp(self):
@@ -106,7 +130,7 @@ class TunnelTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_open_succeeds_and_closes(self):
-        t = Tunnel("192.168.1.5", "nvidia", ssh=fake_ssh(self.tmp.name, "ok"))
+        t = Tunnel("192.168.1.5", "nvidia", ssh=fake_ssh(self.tmp.name, "ok"), match_ros_port=False)
         t.open(timeout=10)
         try:
             self.assertTrue(t.alive())
@@ -118,14 +142,14 @@ class TunnelTests(unittest.TestCase):
         self.assertFalse(t.alive())
 
     def test_login_failure_gives_a_helpful_message(self):
-        t = Tunnel("192.168.1.5", "nvidia", ssh=fake_ssh(self.tmp.name, "denied"))
+        t = Tunnel("192.168.1.5", "nvidia", ssh=fake_ssh(self.tmp.name, "denied"), match_ros_port=False)
         with self.assertRaises(TunnelError) as cm:
             t.open(timeout=10)
         self.assertIn("ssh-add", str(cm.exception))
         self.assertFalse(t.alive())
 
     def test_it_times_out_instead_of_hanging(self):
-        t = Tunnel("192.168.1.5", "nvidia", ssh=fake_ssh(self.tmp.name, "timeout"))
+        t = Tunnel("192.168.1.5", "nvidia", ssh=fake_ssh(self.tmp.name, "timeout"), match_ros_port=False)
         start = time.monotonic()
         with self.assertRaises(TunnelError) as cm:
             t.open(timeout=1.5)

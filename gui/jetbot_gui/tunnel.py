@@ -26,6 +26,15 @@ def is_loopback(host: str) -> bool:
     return host.strip().lower() in ("127.0.0.1", "localhost", "::1", "")
 
 
+def port_free(port: int) -> bool:
+    with socket.socket() as s:
+        try:
+            s.bind(("127.0.0.1", port))
+            return True
+        except OSError:
+            return False
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -60,7 +69,10 @@ def friendly(stderr: str, host: str) -> str:
 
 class Tunnel:
     def __init__(self, host: str, user: str = "nvidia", key: str = "", ros_port: int = 9090, mgr_port: int = 9091, ssh: str = "ssh",
-                 ssh_port: int = 22):
+                 ssh_port: int = 22, match_ros_port: bool = True):
+        # rosbridge (autobahn) rejects a websocket whose Host header port differs from the port it listens on, so the local end of
+        # the rosbridge tunnel must use the same port number (9090) as the robot. Tests with a fake ssh turn this off.
+        self.match_ros_port = match_ros_port
         validate(host, user, key)
         self.host, self.user, self.key = host, user, os.path.expanduser(key) if key else ""
         self.ros_port, self.mgr_port, self.ssh, self.ssh_port = int(ros_port), int(mgr_port), ssh, int(ssh_port)
@@ -89,7 +101,14 @@ class Tunnel:
             return False
 
     def open(self, timeout: float = 15.0) -> None:
-        self.local_ros, self.local_mgr = free_port(), free_port()
+        if self.match_ros_port:
+            if not port_free(self.ros_port):
+                raise TunnelError("port %d on this computer is already in use (an old ssh tunnel, or another copy of the console?). "
+                                  "Close it and press Connect again." % self.ros_port)
+            self.local_ros = self.ros_port
+        else:
+            self.local_ros = free_port()
+        self.local_mgr = free_port()
         self.proc = subprocess.Popen(self.command(self.local_ros, self.local_mgr), stdin=subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         end = time.monotonic() + timeout
