@@ -40,8 +40,15 @@ done
 run systemctl daemon-reload
 run systemctl enable --now jetbot-firewall.service
 if [ "$DRY" != "1" ]; then
-  iptables -C INPUT -p tcp -m tcp --dport 9090 ! -i lo -j DROP && echo "OK: firewall rule for port 9090 is active" \
-    || { echo "FAILED: the firewall rule is not active; not starting the manager" >&2; exit 1; }
+  # Read the rules back with -S and look for the port-9090 DROP. (iptables -C with a negated interface is unreliable on old
+  # versions, such as 1.6.1 on the Jetson, and reported "Bad rule" even when the rule was in place.)
+  if iptables -S INPUT | grep -- "--dport 9090" | grep -q -- "-j DROP"; then
+    echo "OK: firewall rule for port 9090 is active"
+  else
+    echo "FAILED: the firewall rule is not active; not starting the manager" >&2
+    iptables -S INPUT >&2 || true
+    exit 1
+  fi
 fi
 run systemctl enable --now jetbot-manager.service
 if [ "$DRY" != "1" ]; then
