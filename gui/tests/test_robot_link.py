@@ -44,6 +44,10 @@ for i, a in enumerate(args):
         s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", port)); s.listen(5); socks.append(s)
 time.sleep(60)
 ''' % kind)
+    if sys.platform == "win32":                       # Windows cannot run a #! script: wrap it in a .cmd file
+        launcher = path + ".cmd"
+        Path(launcher).write_text('@"%s" "%s" %%*\r\n' % (sys.executable, path))
+        return launcher
     os.chmod(path, os.stat(path).st_mode | stat.S_IEXEC)
     return path
 
