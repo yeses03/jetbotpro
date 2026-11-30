@@ -56,5 +56,5 @@ if [ "$DRY" != "1" ]; then
   systemctl --no-pager --lines=0 status jetbot-firewall.service jetbot-manager.service || true
   echo
   echo "Done. The manager token (the console fetches it over SSH, you do not need to copy it) is in $HOME_DIR/.jetbot/token"
-  echo "Check:  curl -s http://127.0.0.1:9091/ping"
+  echo "Check:  python3 -c \"import urllib.request as u; print(u.urlopen('http://127.0.0.1:9091/ping').read().decode())\""
 fi
