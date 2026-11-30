@@ -86,6 +86,22 @@ token over it, and talks to rosbridge and the manager through two local ports. N
 - **Map library**: previews, **Rename**, **Delete** (moves the map to a recoverable trash list, **Restore** brings it back), **Refresh**.
 - **Places are per map.** Switching maps shows that map's places only; places saved before this existed are in the "default" set.
 
+## Running on Windows and Linux (not only macOS)
+
+The console is plain Python (Tk, roslibpy) plus the system `ssh` command, so it is meant to run on macOS, Windows 10/11 and Linux. It was developed on
+macOS; the automatic tests (`.github/workflows/tests.yml`) run on all three, but a person has not yet used it on Windows or Linux, so expect small cosmetic differences.
+
+| | macOS | Windows 10/11 | Linux (Ubuntu) |
+|---|---|---|---|
+| Python with Tk | python.org installer or Homebrew | python.org installer (tick "tcl/tk") | `sudo apt install python3 python3-venv python3-tk` |
+| `ssh` | built in | built in (OpenSSH client; Settings > Optional features if missing) | `sudo apt install openssh-client` |
+| Install | `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt` | `py -m venv .venv` then `.venv\\Scripts\\pip install -r requirements.txt` | same as macOS |
+| Run | `.venv/bin/python -m jetbot_gui.app` | `.venv\\Scripts\\python -m jetbot_gui.app` | same as macOS |
+
+Every laptop needs its own SSH key added to the robot once (`ssh-copy-id nvidia@<robot-ip>`; on Windows, add the key by hand to
+`~/.ssh/authorized_keys` on the robot), and must be on the same network as the Jetson. The console never asks for a password.
+On Linux, holding a teleop key works the same as on the other systems (the key-repeat quirk of X11 is handled).
+
 ## Teleop (drive with the keyboard)
 
 Switch **MOTION** on, open the **Teleop** tab, press **Start teleop** and confirm. Keys, as in `teleop_twist_keyboard`:
