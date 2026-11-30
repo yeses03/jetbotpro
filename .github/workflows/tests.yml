@@ -1,0 +1,48 @@
+name: tests
+
+# Runs the GUI tests (no robot, no ROS needed) on the three systems the console is meant to run on,
+# and the robot-manager tests on Linux and macOS (the manager only ever runs on the Jetson, which is Linux).
+on:
+  push:
+  pull_request:
+
+jobs:
+  gui:
+    name: GUI tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tk and a virtual display (Linux only)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb
+      - name: Install requirements
+        run: python -m pip install -r gui/requirements-dev.txt
+      - name: Run the GUI tests
+        if: runner.os != 'Linux'
+        working-directory: gui
+        run: python -I -m unittest discover -s tests -v
+      - name: Run the GUI tests (virtual display)
+        if: runner.os == 'Linux'
+        working-directory: gui
+        run: xvfb-run -a python -I -m unittest discover -s tests -v
+
+  manager:
+    name: Manager tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -I -m unittest discover -s manager -p "test_*.py" -v
