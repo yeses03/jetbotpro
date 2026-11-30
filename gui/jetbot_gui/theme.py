@@ -181,7 +181,7 @@ def apply_theme(root: tk.Misc) -> None:
     s.map("Panel.TCheckbutton", background=[("active", PANEL)], indicatorbackground=[("selected", ACCENT)])
     s.configure("Horizontal.TScale", background=CARD, troughcolor=CARD_HI, bordercolor=CARD, lightcolor=ACCENT, darkcolor=ACCENT)
     s.configure("TNotebook", background=PANEL, borderwidth=0, tabmargins=(0, 0, 0, 0))
-    s.configure("TNotebook.Tab", background=PANEL, foreground=MUTED, padding=(14, 9), borderwidth=0, font=F_H)
+    s.configure("TNotebook.Tab", background=PANEL, foreground=MUTED, padding=(7, 9), borderwidth=0, font=F_H)   # narrow: five tabs must fit the side panel
     s.map("TNotebook.Tab", background=[("selected", CARD)], foreground=[("selected", FG)])
     s.configure("Treeview", background=CARD_HI, fieldbackground=CARD_HI, foreground=FG, rowheight=26, borderwidth=0, font=F_SMALL)
     s.map("Treeview", background=[("selected", ACCENT)], foreground=[("selected", "#ffffff")])
