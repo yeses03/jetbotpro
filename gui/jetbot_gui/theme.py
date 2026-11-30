@@ -230,11 +230,15 @@ class ScrollFrame(tk.Frame):
             self.canvas.yview_moveto(0)
 
     def _enter(self, _e):
-        self.canvas.bind_all("<MouseWheel>", self._wheel)
+        self.canvas.bind_all("<MouseWheel>", self._wheel)       # Windows and macOS
+        self.canvas.bind_all("<Button-4>", self._wheel)         # Linux (X11) sends buttons 4 and 5 instead
+        self.canvas.bind_all("<Button-5>", self._wheel)
 
     def _leave(self, _e):
-        self.canvas.unbind_all("<MouseWheel>")
+        for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.canvas.unbind_all(seq)
 
     def _wheel(self, e):
         if self._bar_shown:
-            self.canvas.yview_scroll(-1 if e.delta > 0 else 1, "units")
+            up = e.num == 4 if e.num in (4, 5) else e.delta > 0
+            self.canvas.yview_scroll(-1 if up else 1, "units")
