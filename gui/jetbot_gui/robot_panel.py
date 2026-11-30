@@ -80,6 +80,16 @@ class RobotPanel:
         self.msg_lbl = tk.Label(c.body, text="", bg=T.CARD, fg=T.MUTED, font=T.F_SMALL, anchor="w", justify="left", wraplength=320)
         self.msg_lbl.pack(fill="x", pady=(8, 0))
 
+        c = T.Card(tab, "Save the map being built (do this BEFORE stopping)")
+        c.pack(fill="x", padx=12, pady=8)
+        self.save_hint = tk.Label(c.body, text="Start mapping, drive around, then name and save the map here.", bg=T.CARD, fg=T.MUTED,
+                                  font=T.F_SMALL, anchor="w", justify="left", wraplength=320)
+        self.save_hint.pack(fill="x")
+        self.name_var = tk.StringVar()
+        ttk.Entry(c.body, textvariable=self.name_var).pack(fill="x", pady=(8, 0))
+        self.save_btn = T.ActionButton(c.body, "Save map", self.save_map, "success", pady=7)
+        self.save_btn.pack(fill="x", pady=(8, 0))
+
         c = T.Card(tab, "Map library")
         c.pack(fill="x", padx=12, pady=8)
         self.tree = ttk.Treeview(c.body, columns=("size", "saved"), height=5, selectmode="browse")
@@ -103,16 +113,6 @@ class RobotPanel:
         self.trash_box = ttk.Combobox(c.body, textvariable=self.trash_var, state="readonly", values=[])
         self.trash_box.pack(fill="x")
         T.ActionButton(c.body, "Restore", self.restore_map, "secondary", font=T.F_SMALL, pady=5).pack(anchor="w", pady=(6, 0))
-
-        c = T.Card(tab, "Save the map being built")
-        c.pack(fill="x", padx=12, pady=8)
-        self.save_hint = tk.Label(c.body, text="Start mapping, drive around, then name and save the map here.", bg=T.CARD, fg=T.MUTED,
-                                  font=T.F_SMALL, anchor="w", justify="left", wraplength=320)
-        self.save_hint.pack(fill="x")
-        self.name_var = tk.StringVar()
-        ttk.Entry(c.body, textvariable=self.name_var).pack(fill="x", pady=(8, 0))
-        self.save_btn = T.ActionButton(c.body, "Save map", self.save_map, "success", pady=7)
-        self.save_btn.pack(fill="x", pady=(8, 0))
 
         c = T.Card(tab, "Mapping tips")
         c.pack(fill="x", padx=12, pady=(8, 12))
