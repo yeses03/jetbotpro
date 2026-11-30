@@ -127,6 +127,24 @@ class RobotTabTests(unittest.TestCase):
         finally:
             root.destroy()
 
+    def test_stopping_while_mapping_warns_that_the_map_is_lost_and_defaults_to_no(self):
+        root, app, calls = prep(self)
+        try:
+            self.feed(app, snap_of("mapping"))
+            with mock.patch("jetbot_gui.robot_panel.messagebox") as mb:
+                mb.askyesno.return_value = False                       # the user backs out
+                app.robot.stop_software()
+                self.assertEqual(calls, [])
+                title, text = mb.askyesno.call_args[0][:2]
+                self.assertIn("LOST", text)
+                self.assertIn("Save map", text)
+                self.assertEqual(mb.askyesno.call_args[1].get("default"), "no")
+                mb.askyesno.return_value = True                        # the user insists
+                app.robot.stop_software()
+            self.assertEqual(calls[0][2], "/stop")
+        finally:
+            root.destroy()
+
     def test_save_validates_the_name_and_never_offers_an_existing_one(self):
         root, app, calls = prep(self)
         try:

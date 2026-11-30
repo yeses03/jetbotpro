@@ -244,9 +244,16 @@ class RobotPanel:
         self.mgr.act("start mapping", "POST", "/start", {"mode": "mapping", "replace": True})
 
     def stop_software(self) -> None:
-        if messagebox.askyesno("Stop the robot software", "Stop the navigation or mapping software?\n\nMake sure the robot is not moving. "
-                               "The robot stays powered; the manager and the link stay up."):
-            self.mgr.act("stop software", "POST", "/stop", {})
+        st = self.mgr.snapshot().status or {}
+        if st.get("mode") == "mapping":
+            # the map only exists while the mapping software runs: stopping it before saving throws the map away
+            if not messagebox.askyesno("Stop mapping WITHOUT saving?", "The map you are building will be LOST.\n\nPress No, type a name and press "
+                                       "'Save map' first. Stop only if you want to throw this map away.\n\nStop and discard the map?", default="no"):
+                return
+        elif not messagebox.askyesno("Stop the robot software", "Stop the navigation or mapping software?\n\nMake sure the robot is not moving. "
+                                     "The robot stays powered; the manager and the link stay up."):
+            return
+        self.mgr.act("stop software", "POST", "/stop", {})
 
     def save_map(self) -> None:
         name = self.name_var.get().strip()
